@@ -7,4 +7,3 @@ warningAsError = true
 
 [[lean_lib]]
 name = "CCTP"
-roots = ["CCTP", "CCTP.Audit"]

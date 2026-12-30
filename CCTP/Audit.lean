@@ -1,4 +1,4 @@
-import CCTP
+import CCTP.Settlement
 
 /-!
 An import includes a deployment supplied independently of the log export.

@@ -2,7 +2,7 @@
 
 用 Lean 4 逐笔核对 CCTP V2 源端销毁、目标端铸造和业务账本。
 
-[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
+[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
 
 > **两笔订单各到账 1,000,000 个最小单位，但两条分录都引用了错误的回执。**
 
@@ -64,8 +64,8 @@ python3 -S scripts/audit.py "$@" --verify "$out/batch"
 
 - [Wire.roundtrip](CCTP/Wire.lean) 证明对 148 字节消息头、228 字节销毁信息和 8 字节订单号解码后重新组装，能恢复每个输入字节。中继只允许改动 nonce、实际确认等级、费用和过期区块。
 - [模型](CCTP/Model.lean)检查路由、调用者、确认等级、过期高度、费用上限、接收事件中的消息体、代币变动、nonce 消耗和后续重试。通过两次排列检查，允许各表按不同次序到达。
-- [CCTP.sound](CCTP.lean) 为每次销毁推出唯一到账记录及准确分录。净额加手续费逐笔等于原始扣款，总额也守恒。拒绝证书用 `CCTP.complete` 证明 `¬ CCTP.Valid sample`。
-- [Valid.mispaired](CCTP.lean) 对**任意**至少有两行的有效账本证明，交换头两行的结算明细而保留各自订单号，总额和转账多重集都不变，归属却必然出错。[联合测试](scripts/pair.lean.in)把这个定理应用到实际 SQL 输出。
+- [CCTP.sound](CCTP/Settlement.lean) 为每次销毁推出唯一到账记录及准确分录。净额加手续费逐笔等于原始扣款，总额也守恒。拒绝证书用 `CCTP.complete` 证明 `¬ CCTP.Valid sample`。
+- [Valid.mispaired](CCTP/Settlement.lean) 对**任意**至少有两行的有效账本证明，交换头两行的结算明细而保留各自订单号，总额和转账多重集都不变，归属却必然出错。[联合测试](scripts/pair.lean.in)把这个定理应用到实际 SQL 输出。
 
 ## 重新采集
 

@@ -1,5 +1,5 @@
 import Lean
-import CCTP.Audit
+import CCTP
 
 #print axioms CCTP.sound
 #print axioms CCTP.complete
@@ -11,7 +11,7 @@ import CCTP.Audit
 open Lean in
 run_cmd do
   let header := (← getEnv).header
-  for name in [`CCTP, `CCTP.Model, `CCTP.Wire, `CCTP.Audit] do
+  for name in [`CCTP, `CCTP.Model, `CCTP.Settlement, `CCTP.Wire, `CCTP.Audit] do
     let some idx := header.moduleNames.idxOf? name | throwError "missing module {name}"
     for info in header.moduleData[idx]!.constants do
       if info.isAxiom then throwError "axiom declaration {info.name}"

@@ -7,7 +7,7 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --evm ]]; then
   exit 2
 fi
 lake --wfail build
-lake env leanchecker --verbose CCTP CCTP.Model CCTP.Wire CCTP.Audit
+lake env leanchecker --verbose CCTP CCTP.Settlement CCTP.Model CCTP.Wire CCTP.Audit
 lake env lean --trust=0 -DwarningAsError=true scripts/assumptions.lean
 python3 -S scripts/test_offline.py
 python3 -S scripts/test_audit.py

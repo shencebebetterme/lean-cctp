@@ -77,7 +77,7 @@ class Audit(unittest.TestCase):
                 self.assertEqual(trace, (EXAMPLES / f"{name}.json").read_bytes())
                 self.assertEqual(manifest["windows"][0]["normalized"]["sha256"], sha256(trace).hexdigest())
                 self.assertEqual(manifest["proof"]["sha256"], sha256((folder / "Batch.lean").read_bytes()).hexdigest())
-                for code in ("scripts/from_logs.py", "scripts/audit.py", "CCTP/Audit.lean", "CCTP.lean"):
+                for code in ("scripts/from_logs.py", "scripts/audit.py", "CCTP/Audit.lean", "CCTP/Settlement.lean", "CCTP.lean"):
                     self.assertEqual(manifest["code"]["sources"][code], sha256((ROOT / code).read_bytes()).hexdigest())
                 self.assertIn(b"new directory", self.cli(2, "--window", *paths, "--write", folder))
                 moved = folder.rename(self.home / f"moved-{name}")

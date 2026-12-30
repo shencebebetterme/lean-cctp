@@ -19,7 +19,7 @@ from verify import (MAX_INPUT, MAX_PROOF, ROOT, _invalid_number, _object, _read,
                     fields, integer, require)
 
 CONTRACTS = dict(sourceTransmitter=-20, destinationTransmitter=-20, sourceMinter=-20)
-SOURCES = ("lean-toolchain", "lakefile.toml", "lake-manifest.json", "CCTP.lean",
+SOURCES = ("lean-toolchain", "lakefile.toml", "lake-manifest.json", "CCTP.lean", "CCTP/Settlement.lean",
            "CCTP/Wire.lean", "CCTP/Model.lean", "CCTP/Audit.lean", "scripts/verify.py",
            "scripts/from_logs.py", "scripts/model.py", "scripts/audit.py")
 

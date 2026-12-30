@@ -2,7 +2,7 @@
 
 Reconcile a closed batch of CCTP V2 token burns, destination mints and journal postings in Lean 4.
 
-[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
+[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
 
 > **Both orders received 1,000,000 units. Both were booked against the wrong receipt.**
 
@@ -64,8 +64,8 @@ Repeat `--window EXPECTED CALLS JOURNAL` to audit several exports together. [CCT
 
 - [Wire.roundtrip](CCTP/Wire.lean) proves that decoding and reassembling the 148-byte header, 228-byte burn prefix and eight-byte hook recovers every input byte. Only nonce, executed finality, fee and expiration may change in relay.
 - [The model](CCTP/Model.lean) checks the route, destination caller, finality, expiration, fee cap, emitted body, token movements, nonce consumption and any subsequent retries. Matching uses two permutations so each table may arrive in a different order.
-- [CCTP.sound](CCTP.lean) derives a unique receipt and exact posting for each burn. The net credit plus collected fee equals the source debit per order and in total. `CCTP.complete` lets the negative certificate prove `¬ CCTP.Valid sample`.
-- [Valid.mispaired](CCTP.lean) proves that exchanging settlement details between the first two orders of **any** valid journal preserves the total and the multiset of transfers yet invalidates attribution. [The paired test](scripts/pair.lean.in) applies this proof to the actual SQL results.
+- [CCTP.sound](CCTP/Settlement.lean) derives a unique receipt and exact posting for each burn. The net credit plus collected fee equals the source debit per order and in total. `CCTP.complete` lets the negative certificate prove `¬ CCTP.Valid sample`.
+- [Valid.mispaired](CCTP/Settlement.lean) proves that exchanging settlement details between the first two orders of **any** valid journal preserves the total and the multiset of transfers yet invalidates attribution. [The paired test](scripts/pair.lean.in) applies this proof to the actual SQL results.
 
 ## Recreate the calls
 
