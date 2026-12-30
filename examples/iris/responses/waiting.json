@@ -1,0 +1,12 @@
+{
+  "messages": [
+    {
+      "status": "pending_confirmations",
+      "cctpVersion": 2,
+      "message": "0x",
+      "attestation": "PENDING",
+      "decodedMessage": null
+    }
+  ],
+  "sourceTxHash": "0xdb8f45ff0632d7086c2c25c24016a920abd0f3bd733a689dd103fc5d1d46ae84"
+}

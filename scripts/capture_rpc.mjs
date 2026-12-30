@@ -199,15 +199,18 @@ async function run(src, dst, signatures, callback, providers, plain) {
 }
 
 // The callback can exercise a read-only EIP-1193 collector before the
-// alternate branch is mined. Both providers are private to this process.
-export async function withFixture(callback = async () => {}, {plain = false} = {}) {
+// alternate branch is mined. afterRollback can inspect the unconsumed
+// messages on that branch. Both providers are private to this process.
+export async function withFixture(callback = async () => {}, {plain = false, afterRollback} = {}) {
   const artifacts = contracts(plain);
   const {attester, signatures} = publicVectors(plain);
   const providers = [simulator(31336), simulator(31337)];
   try {
     const src = await setup(providers[0], {...artifacts}, 0, 0, 10_000_000, attester);
     const dst = await setup(providers[1], {...artifacts}, 6, 1, 0, attester);
-    return await run(src, dst, signatures, callback, providers, plain);
+    const result = await run(src, dst, signatures, callback, providers, plain);
+    if (afterRollback) await afterRollback(result, providers[1]);
+    return result;
   } finally {
     for (const p of providers) await p.disconnect();
   }

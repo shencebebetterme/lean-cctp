@@ -1,0 +1,18 @@
+-- Both bridge windows and all API observations are identical. Only the
+-- independent merchant record changes, exchanging two equal-net recipients.
+open CCTP.Iris
+
+theorem sameWindow : Good.RPCReplay.sample = Swapped.RPCReplay.sample := by decide +kernel
+
+theorem sameAPI : Good.IrisReplay.sample.observations = Swapped.IrisReplay.sample.observations := by
+  decide +kernel
+
+theorem independentBook :
+    ¬ ∃ audit : CCTP.RPC.Window → List Observation → Bool,
+      ∀ b : Batch, audit b.window b.observations = check b := by
+  rintro ⟨audit, all⟩
+  have ok := all Good.IrisReplay.sample
+  have bad := all Swapped.IrisReplay.sample
+  rw [Good.IrisReplay.projection, sameWindow, sameAPI, Good.IrisReplay.checked] at ok
+  rw [Swapped.IrisReplay.projection, Swapped.IrisReplay.rejected] at bad
+  exact Bool.false_ne_true (bad.symm.trans ok)

@@ -4,6 +4,8 @@
 
 This closes a selected source-to-destination window for one route. Supply four files from independently retained records. The program reads files locally and makes no RPC calls. The two positive examples have different token event layouts.
 
+For ordinary `depositForBurn`, the [offline Circle response verifier](iris.md) generates the required `links` from merchant source hashes and archived GET observations. Only use a successful joint result. The manual registration path below remains available.
+
 ## Run the verifier
 
 Use Lean 4.35.0 and Python 3.10+ in the repository root. Replace the example directory with an export using the same shape.

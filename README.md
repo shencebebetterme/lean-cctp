@@ -2,7 +2,7 @@
 
 Reconcile a closed batch of CCTP V2 token burns, destination mints and journal postings in Lean 4.
 
-[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [Native EVM receipts](docs/rpc.md)
+[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [Native EVM receipts](docs/rpc.md) · [Circle GET archive](docs/iris.md)
 
 > **Both orders received 1,000,000 units. Both were booked against the wrong receipt.**
 
@@ -101,5 +101,9 @@ python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.
 | [Replacement branch](examples/rpc/rollback.json) | Same source transactions | Both destination mints disappeared | Pending |
 
 [Valid.provenance](CCTP/RPC.lean) gives witnesses for each source burn and destination receipt. [The paired proof](scripts/rpc_pair.lean.in) shows why the full keyed journal is necessary. Only the combined verdict authorizes reconciliation within this model. The verifier has no wallet or network client. The local exercise uses public test attestations. Receipt authenticity, completeness of the selected window, order mappings, authoritative chain selection and consensus remain outside the proof.
+
+## Build plain-burn links from saved GET responses
+
+The [offline Iris adapter](docs/iris.md) joins merchant orders to the original transaction hash, full native nonce and exact message and attestation consumed on the destination. An accepted proof emits the [existing deployment format](examples/rpc-plain/deployment.json). A pending final poll withholds the output. Swapping only two [equal-net recipients](examples/iris/orders-swapped.json) preserves every bridge and API observation while the [joint proof](CCTP/Iris.lean) rejects the merchant assignment. The HTTP envelopes are simulated from real local Circle contract executions. The adapter trusts the source of the archived responses and merchant records.
 
 [LeanFactory project catalogue](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-cctp)

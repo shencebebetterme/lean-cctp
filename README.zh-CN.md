@@ -2,7 +2,7 @@
 
 用 Lean 4 逐笔核对 CCTP V2 源端销毁、目标端铸造和业务账本。
 
-[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [原生 EVM 回执](docs/rpc.zh-CN.md)
+[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [原生 EVM 回执](docs/rpc.zh-CN.md) · [Circle 接口存档](docs/iris.zh-CN.md)
 
 > **两笔订单各到账 1,000,000 个最小单位，但两条分录都引用了错误的回执。**
 
@@ -101,5 +101,9 @@ python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.
 | [替代分支](examples/rpc/rollback.json) | 相同的源链交易 | 目标链两笔铸币均消失 | 待定 |
 
 [Valid.provenance](CCTP/RPC.lean) 为每笔销毁和对应回执提供两条链上的事件见证。[成对证明](scripts/rpc_pair.lean.in) 说明账本为什么必须保留精确的日志定位。请以联合验证结果作为本模型的最终判断。验证器不连接钱包或网络，本地复现仅使用公开测试证明。回执真实性、选定窗口的完整性、独立订单映射、可信链分支选择和共识仍需另行保证。
+
+## 从 GET 存档生成普通销毁订单的关联表
+
+[离线 Iris 入口](docs/iris.zh-CN.md)从商户订单追溯原始交易哈希、完整 nonce 和目标交易实际使用的消息及签名字节。验收成功后输出[现有格式的部署配置](examples/rpc-plain/deployment.json)，末次轮询未完成时暂缓出证。只交换两张[等额订单的收款人](examples/iris/orders-swapped.json)，所有桥侧和接口证据都不变，[联合证明](CCTP/Iris.lean)仍能发现错误归属。HTTP 响应根据本地 Circle 合约的实际执行结果模拟。接口存档与商户原始订单的来源需要外部保证。
 
 [LeanFactory 项目目录](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-cctp)

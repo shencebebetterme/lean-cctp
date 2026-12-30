@@ -7,11 +7,13 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --evm ]]; then
   exit 2
 fi
 lake --wfail build
-lake env leanchecker --verbose CCTP CCTP.Settlement CCTP.Model CCTP.Wire CCTP.Audit CCTP.RPC CCTP.RPC.Model CCTP.RPC.ABI
+lake env leanchecker --verbose CCTP CCTP.Settlement CCTP.Model CCTP.Wire CCTP.Audit \
+  CCTP.RPC CCTP.RPC.Model CCTP.RPC.ABI CCTP.Iris CCTP.Iris.Model
 lake env lean --trust=0 -DwarningAsError=true scripts/assumptions.lean
 python3 -S scripts/test_offline.py
 python3 -S scripts/test_audit.py
 python3 -S scripts/test_rpc.py
+python3 -S scripts/test_iris.py
 if (( $# )); then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
@@ -62,4 +64,15 @@ PY
   python3 -S scripts/rpc_fault.py "$tmp/rpc/journal.json" > "$tmp/fault.json"
   cmp examples/rpc-swapped.json "$tmp/fault.json"
   echo "Both Ganache branches, RPC receipts, public fixtures and the faulty credit ledger match."
+  node scripts/iris_fixture.mjs "$tmp/rpc-plain" "$tmp/responses"
+  diff -ru examples/iris/responses "$tmp/responses"
+  iris=(examples/iris/{registration,orders}.json "$tmp/rpc-plain"/{source,destination,journal}.json
+        "$tmp/responses")
+  python3 -S scripts/iris.py "${iris[@]}" --write "$tmp/iris" > "$tmp/record"
+  python3 -S scripts/iris.py "${iris[@]}" --verify "$tmp/iris" > "$tmp/verify"
+  cmp "$tmp/record" "$tmp/verify"
+  cmp "$tmp/iris/deployment.json" "$tmp/rpc-plain/deployment.json"
+  node scripts/iris_expiry.mjs "$tmp/expiry.json"
+  cmp examples/iris/expiry.json "$tmp/expiry.json"
+  echo "Simulated GET archive, native calldata, exported links and contract expiry observations match."
 fi
