@@ -31,6 +31,45 @@ python3 -S scripts/verify.py "$out/window.json" --verify "$out/Proof.lean"
 
 The raw adapter fails on out-of-profile events and unsupported encodings. It makes no network requests. Preserve any source evidence separately. The proof covers the normalized window and assumes correct acquisition and extraction.
 
+## Bind the original evidence
+
+The original `from_logs.py` and `verify.py` path covers a normalized window. Its certificate omits the transmitter addresses, source minter, original ABI encoding and absolute balances. For a reproducible check of those inputs, use [`audit.py`](../scripts/audit.py). It rebuilds the Lean target locally. It reads the three original files on **both** issuance and verification.
+
+1. Obtain a deployment registration from a separate trusted configuration. Use exactly the [example fields](../config/local-deployment.json), with integer `version` 1, a complete `route`, and 20-byte nonzero `sourceTransmitter`, `destinationTransmitter` and `sourceMinter`. Do not infer the expected addresses from the logs being audited. For the local EVM, [this script](../scripts/local_deployment.mjs) computes CREATE addresses from the known owners and deployment order without reading the logs.
+2. Archive the exact registration, raw calls and independent journal. Keep the bundle and the printed `manifestSha256`. A digest stored separately under trusted controls lets an auditor detect substitution of the whole bundle together with its inputs.
+3. Use the same checkout, toolchain and original inputs in the same order. File names and directories can change. Pass `--expect-sha256` with the independently saved digest when available.
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" --write "$out/batch" > "$out/report.json"
+pin=$(python3 -S -c 'import json,sys; print(json.load(sys.stdin)["manifestSha256"])' < "$out/report.json")
+python3 -S scripts/audit.py "$@" --verify "$out/batch" --expect-sha256 "$pin"
+cmp "$out/batch/window-1.json" examples/good.json
+```
+
+The new directory contains `window-1.json` through `window-N.json` in input order, `Batch.lean` and `manifest.json`. The manifest commits to the exact bytes of every input and output, with byte counts and SHA-256 digests. It contains the registrations and the local source revision. `code.revisionSha256` hashes the sorted, indented JSON map of source file digests with a trailing newline. The map covers the audit importer, normalization and certificate code, Lean modules, Lake configuration and toolchain selection. `checkoutHead` records the Git HEAD when available, even for a modified checkout. Both fields are compared. Keep the source snapshot if it differs from the commit. Upstream capture software and installed binaries are outside this digest.
+
+Verification regenerates every file from the original inputs. It compares the exact file set and bytes, rebuilds `CCTP.Audit` and sends only the newly generated source to Lean with `--trust=0`. A bundle cannot select the source paths or provide executable code. The bundle contains addresses and financial readings in clear text. Protect it like the original exports.
+
+[The Lean audit](../CCTP/Audit.lean) compares the declared and observed deployment identities and checks the exact number of before/after snapshots. It relates the payer and supply decreases, recipient and fee credits, issued supply and nonce flags to the normalized records using additive equalities. Every accepted retry preserves all four destination readings. The raw ABI extraction, registration authority, observation timing, continuity between calls, transaction authenticity and completeness of the supplied history remain external. Independent storage of a digest protects integrity under that trust model. Anyone able to replace both the evidence and its trust anchors can produce a new bundle.
+
+### Cross-window overlap
+
+Repeat `--window` for up to eight windows, with at most 64 successful receipt rows in total. Each input has a 4 MiB limit. For a quick negative control, pass the same window twice.
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" "$@" --write "$out/overlap"   # expected exit 1
+```
+
+Each window passes alone. Both destination keys recur. `first` and `again` are zero-based positions in the concatenated list of **successful** receipts. Reverted retries do not count. Each key uses the destination EVM chain ID, destination transmitter address and complete 32-byte nonce. Changing a source contract cannot create a second destination nonce space. A different destination chain or transmitter can. Hook order IDs remain local to each window.
+
+`scripts/check.sh --evm` also combines two freshly captured windows, baseline and good. Their independent local EVMs reset to the same deployment coordinates and reuse one nonce. The shared history is rejected even though both windows pass alone. This is an intentional test of overlapping exports. There is no persistent nonce database or evidence of a public-chain replay.
+
+Exit 0 confirms a valid batch. Exit 1 confirms an accounting error or duplicate key. Both produce replayable evidence. A deployment mismatch, malformed input, changed bundle, changed revision or failed replay returns 2. Keep the original bundle directory dedicated to those generated files.
+
 ## Normalized schema
 
 The top-level object has exactly `version` (integer 1), `route` and four lists with up to 16 rows each. Empty retries are allowed. JSON integers must be nonnegative. Domains and finality are uint32, orders uint64, nonce state flags 0 or 1 and token quantities uint256. Hex values use a `0x` prefix, 20 bytes for addresses, 32 for nonce, 384 for message and 236 for body. Duplicate keys, extra keys, floats and malformed widths are rejected. The CLI limits inputs to 4 MiB and proofs to 16 MiB.

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "route": {
+    "source": 0,
+    "destination": 6,
+    "destinationChainId": 31337,
+    "sender": "0xa0bcb2140dce5cf8dd708c6c2174248b8e4279c0",
+    "receiver": "0x433adfe1f7439b818b65ac6043bac66b8abf1436",
+    "burnToken": "0xb35b8b030a4bc592ea8ccf3684512ce083f108dc",
+    "mintToken": "0x1303d5d36fec896138173b6ad694554c490e0a11",
+    "feeRecipient": "0x5555555555555555555555555555555555555555"
+  },
+  "sourceTransmitter": "0x15452ec016c4dc8c549e7fe6ff4b26324ea8b7a4",
+  "destinationTransmitter": "0x894bcfd2eed71b2082101dc85f86865824efb62d",
+  "sourceMinter": "0x39c2540cc64c8562269200ee459dc2853aab9d87"
+}

@@ -47,6 +47,19 @@ python3 -S scripts/verify.py "$out/window.json" --verify "$out/Rejected.lean"  #
 
 [Import instructions](docs/trace.md) describe the exact event and balance data needed for another batch. The certificate binds the normalized JSON bytes by SHA-256 and includes the typed messages. Verification regenerates the source, compares it byte for byte and runs only the regenerated source through `lean --trust=0`.
 
+### Keep the raw evidence and check the deployment
+
+A transmitter can be replaced in both the raw header and its matching events without changing the normalized window. Shifting a balance and its prior reading together can leave every delta intact. The optional [import audit](scripts/audit.py) checks an independently supplied deployment and binds the original bytes alongside the Lean proof.
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" --write "$out/batch"
+python3 -S scripts/audit.py "$@" --verify "$out/batch"
+```
+
+Repeat `--window EXPECTED CALLS JOURNAL` to audit several exports together. [CCTP.Audit](CCTP/Audit.lean) checks both transmitters, the source minter, the complete route and the original balance readings. In a passing batch, each destination chain ID, transmitter and full nonce identifies exactly one journal posting across the windows. The [audit guide](docs/trace.md#bind-the-original-evidence) covers retention, independent digest checks and the live overlap test.
+
 ## What Lean establishes
 
 - [Wire.roundtrip](CCTP/Wire.lean) proves that decoding and reassembling the 148-byte header, 228-byte burn prefix and eight-byte hook recovers every input byte. Only nonce, executed finality, fee and expiration may change in relay.

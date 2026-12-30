@@ -47,6 +47,19 @@ python3 -S scripts/verify.py "$out/window.json" --verify "$out/Rejected.lean"  #
 
 [导入说明](docs/trace.zh-CN.md)列出另一批数据所需的事件及余额读数。证书包含归一化 JSON 原始字节的 SHA-256 摘要与类型化消息。复验时先重新生成源码，逐字节比对证书，最后只把重新生成的源码交给 `lean --trust=0`。
 
+### 保留原始证据并核对部署身份
+
+同时替换原始记录中的 transmitter 和相应日志发出地址，可以得到完全相同的归一化批次。将余额前后读数同时平移，差额也不会变化。可选的[导入审计](scripts/audit.py)对照独立提供的部署配置，把原始输入字节和 Lean 证明一起绑定到清单。
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" --write "$out/batch"
+python3 -S scripts/audit.py "$@" --verify "$out/batch"
+```
+
+重复传入 `--window EXPECTED CALLS JOURNAL` 可联合审计多份导出。[CCTP.Audit](CCTP/Audit.lean) 核对两个 transmitter、源端 minter、完整路由和原始余额读数。通过审计时，目标链 ID、目标 transmitter 和完整 nonce 共同确定跨批次唯一分录。[审计说明](docs/trace.zh-CN.md#绑定原始证据)介绍归档、独立摘要复核和本地 EVM 的重叠批次实验。
+
 ## Lean 证明了什么
 
 - [Wire.roundtrip](CCTP/Wire.lean) 证明对 148 字节消息头、228 字节销毁信息和 8 字节订单号解码后重新组装，能恢复每个输入字节。中继只允许改动 nonce、实际确认等级、费用和过期区块。

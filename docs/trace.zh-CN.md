@@ -31,6 +31,45 @@ python3 -S scripts/verify.py "$out/window.json" --verify "$out/Proof.lean"
 
 导入器遇到不支持的事件或编码会报错，不会访问网络。请另行保存原始证据。证明以归一化记录为输入，假定采集和提取可信。
 
+## 绑定原始证据
+
+原有的 `from_logs.py` 和 `verify.py` 路径核验归一化批次，证书省略了两端 transmitter、源端 minter、原始 ABI 编码和余额绝对值。可用 [`audit.py`](../scripts/audit.py) 复核完整输入。它会在本地构建 Lean 模块，生成和复验时都需要三份原始文件。
+
+1. 从独立可信的配置取得预期部署。字段须与[示例](../config/local-deployment.json)一致，包括整数 `version` 1、完整 `route`，以及非零的 20 字节地址 `sourceTransmitter`、`destinationTransmitter` 和 `sourceMinter`。不要从待审计的日志反推预期配置。本地 EVM 示例[根据预设部署者和部署顺序计算 CREATE 地址](../scripts/local_deployment.mjs)，不读取日志。
+2. 归档配置、原始调用、独立账本的完整字节，以及生成的证据目录和输出的 `manifestSha256`。把摘要单独保存在可信位置，可以检测有人同时替换整套输入与证据的情况。
+3. 在相同代码版本和工具链下，以同样的顺序提供原始文件。路径可以变化。若有独立保存的摘要，用 `--expect-sha256` 指定。
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" --write "$out/batch" > "$out/report.json"
+pin=$(python3 -S -c 'import json,sys; print(json.load(sys.stdin)["manifestSha256"])' < "$out/report.json")
+python3 -S scripts/audit.py "$@" --verify "$out/batch" --expect-sha256 "$pin"
+cmp "$out/batch/window-1.json" examples/good.json
+```
+
+新目录包含按输入顺序生成的 `window-1.json` 至 `window-N.json`、`Batch.lean` 和 `manifest.json`。清单记录各原始输入、归一化文件和证明的字节数与 SHA-256，也保留预期部署和本地代码版本。`code.revisionSha256` 对源码文件摘要表计算摘要，使用键排序、两空格缩进、末尾换行的 JSON。范围包括审计导入器、归一化和证书代码、Lean 模块、Lake 配置和工具链选择。Git 可用时 `checkoutHead` 记录当前提交，即使工作区有修改。复验会比较两者。若源码不同于该提交，需要另存源码快照。上游采集软件和已安装的二进制文件不在摘要范围内。
+
+复验从原始输入重建所有文件，逐一比对文件名和字节，重新构建 `CCTP.Audit`，只把本地重新生成的源码交给 `lean --trust=0`。收到的证据目录不能指定编译路径，也无法提供可执行代码。证据中会以明文保留地址和账务读数，请像原始导出文件一样妥善保管。
+
+[Lean 审计](../CCTP/Audit.lean) 对照预期配置和观测到的部署身份，检查调用前后快照的数量，并用加法等式核对付款人扣款、供应量变化、收款人和费用账户入账以及 nonce 状态。每个通过核验的重试均保持目标端四项读数不变。ABI 提取、部署配置来源、读数时机、相邻调用之间的连续性、交易真实性和输入历史的完整性仍需外部保证。能够同时替换证据与可信摘要的人仍可生成新的证据。
+
+### 跨批次重叠
+
+可重复传入 `--window`，最多八个批次、合计 64 条成功回执。每个输入文件最多 4 MiB。以下反例重复使用同一批次。
+
+```sh
+out=$(mktemp -d)
+set -- --window config/local-deployment.json examples/raw/good.calls.json examples/raw/good.journal.json
+python3 -S scripts/audit.py "$@" "$@" --write "$out/overlap"   # 预期退出码 1
+```
+
+两个批次单独都通过，合并后有两组重复键。`first` 和 `again` 是将各批次的**成功**回执顺次连接后的下标，从 0 开始。回滚的重试不计入。键由目标 EVM 链 ID、目标 transmitter 地址和完整 32 字节 nonce 组成。更换源端合约不会分隔目标端 nonce 空间。更换目标链或目标 transmitter 则会。钩子订单号只在各自批次内检查唯一性。
+
+`scripts/check.sh --evm` 还会合并刚采集的 baseline 和 good 两个批次。两个独立的本地 EVM 都重置到相同部署地址，重复使用了一个 nonce。两者各自通过，合并成同一份历史时会被拒绝。这是人为构造的导出重叠测试，不代表公开链上发生了重放。工具也不会维持跨运行的 nonce 数据库。
+
+退出码 0 表示批次满足规范，1 表示确认存在对账错误或重复键。两种情况都可生成证据供复验。部署不匹配、输入不合规、证据目录或代码版本变化、复验失败均返回 2。证据目录须专用于生成的文件。
+
 ## 归一化格式
 
 顶层只包含整数 `version`（值为 1）、`route` 对象和四个数组，每个数组最多 16 项。JSON 数字是非负整数，域编号和确认等级为 uint32，订单号为 uint64，nonce 使用状态为 0 或 1，代币数量为 uint256。十六进制值使用 `0x` 前缀。地址、nonce、完整消息和消息体的长度分别为 20、32、384 和 236 字节。拒绝重复字段、额外字段、浮点数和错误长度。输入上限 4 MiB，证书上限 16 MiB。
