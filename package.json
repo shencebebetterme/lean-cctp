@@ -1,0 +1,18 @@
+{
+  "name": "lean-cctp",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {"node": ">=22.14.0"},
+  "scripts": {
+    "fetch": "bash scripts/fetch.sh",
+    "capture": "node scripts/capture.mjs",
+    "test": "./scripts/check.sh --evm"
+  },
+  "devDependencies": {
+    "@ethereumjs/common": "10.2.0",
+    "@ethereumjs/evm": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "ethers": "6.18.0",
+    "solc": "0.7.6"
+  }
+}

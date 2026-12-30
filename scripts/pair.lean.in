@@ -1,0 +1,32 @@
+-- Compiled after the generated Case0 (good) and Case1 (bad) certificates.
+open CCTP
+
+private def first := Case0.sample.journal[0]'(by decide +kernel)
+private def second := Case0.sample.journal[1]'(by decide +kernel)
+
+theorem lowBitsAlone :
+    first.nonce ≠ second.nonce ∧ first.nonce % (2 ^ 64) = second.nonce % (2 ^ 64) := by
+  decide +kernel
+
+theorem lostKey :
+    Case1.sample = {Case0.sample with journal := mispair first second []} := by
+  decide +kernel
+
+theorem wrongJoin :
+    Case1.sample.posted = Case0.sample.posted ∧ ¬ Valid Case1.sample := by
+  have original : Case0.sample.journal = first :: second :: [] := by decide +kernel
+  have h := Case0.result.mispaired original
+  rw [lostKey]
+  exact ⟨h.1, h.2.2.2⟩
+
+/-- No decision based only on these totals can agree with this checker on
+all traces. Both inputs here come from the same committed EVM runs. -/
+theorem totalsInsufficient :
+    ¬ ∃ approve : Nat → Nat → Nat → Bool, ∀ t : Trace,
+      approve t.burned t.posted t.fees = check t := by
+  rintro ⟨approve, h⟩
+  have ok := h Case0.sample
+  have rejected := h Case1.sample
+  rw [Case0.checked] at ok
+  rw [Case1.rejected, wrongJoin.1] at rejected
+  exact Bool.false_ne_true (rejected.symm.trans ok)

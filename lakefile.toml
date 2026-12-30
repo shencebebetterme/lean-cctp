@@ -1,0 +1,9 @@
+name = "lean-cctp"
+version = "0.1.0"
+defaultTargets = ["CCTP"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "CCTP"

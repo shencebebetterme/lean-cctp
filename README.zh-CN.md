@@ -1,0 +1,69 @@
+# Lean CCTP · 跨链到账核验
+
+用 Lean 4 逐笔核对 CCTP V2 源端销毁、目标端铸造和业务账本。
+
+[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
+
+> **两笔订单各到账 1,000,000 个最小单位，但两条分录都引用了错误的回执。**
+
+目标端按相反次序收到两笔款项，合约分别铸造了正确的金额，也拒绝了两次重复提交。我们故意让 SQLite 按源端和目标端的行号配对。总入账仍为 2,000,000，手续费仍为 27，所有代币转移记录完全相同。
+
+| 源端订单 | 销毁额 | 费用 | 第几笔到账 | 实际收款人 | 错误分录中的收款人 |
+|---|---:|---:|---:|---|---|
+| 4101 | 1,000,027 | 27 | 2 | `0x22d4…e32b` | `0xe11b…882d` |
+| 4102 | 1,000,000 | 0 | 1 | `0xe11b…882d` | `0x22d4…e32b` |
+
+[两份账本](examples/raw/)对应**同一批内存 EVM 调用**。这批数据还可以测试旧索引器迁移。两个不同的 32 字节 nonce，低 64 位都是 17。目标端应按部署实例使用完整 nonce。源端消息的 nonce 仍为零，本应用在 `hookData` 中写入唯一的 8 字节订单号，用来关联销毁和到账。
+
+## 离线复验
+
+在仓库根目录使用 [Lean 4.35.0](lean-toolchain) 和 Python 3.10 以上版本。回放归档记录无需安装 Node 依赖或连接区块链。
+
+```sh
+lake build
+python3 -S scripts/verify.py examples/good.json
+python3 -S scripts/verify.py examples/bad.json   # 预期退出码 1
+```
+
+| 记录 | 销毁额 | 入账额 | 费用 | 退出码 |
+|---|---:|---:|---:|---:|
+| [单笔最终确认](examples/baseline.json) | 1,000,000 | 1,000,000 | 0 | 0 |
+| [按订单号配对](examples/good.json) | 2,000,027 | 2,000,000 | 27 | 0 |
+| [费用达到上限，确认等级高于请求值](examples/alternate.json) | 806 | 766 | 40 | 0 |
+| [按到账顺序配对](examples/bad.json) | 2,000,027 | 2,000,000 | 27 | 1 |
+
+反例中的 `verified: true` 表示内核已复验拒绝证明。只有 `checks.posting_pairing` 失败。按 nonce 对照 `missing` 和 `unexpected` 中的两组明细，可分别定位记错的订单号。退出码 2 表示输入格式、工具或证书错误。
+
+### 用原始 EVM 日志和账本重建反例
+
+```sh
+out=$(mktemp -d)
+python3 -S scripts/from_logs.py examples/raw/good.calls.json \
+  examples/raw/bad.journal.json "$out/window.json"
+cmp "$out/window.json" examples/bad.json
+python3 -S scripts/verify.py "$out/window.json" --write "$out/Rejected.lean"   # 退出码 1
+python3 -S scripts/verify.py "$out/window.json" --verify "$out/Rejected.lean"  # 退出码 1
+```
+
+[导入说明](docs/trace.zh-CN.md)列出另一批数据所需的事件及余额读数。证书包含归一化 JSON 原始字节的 SHA-256 摘要与类型化消息。复验时先重新生成源码，逐字节比对证书，最后只把重新生成的源码交给 `lean --trust=0`。
+
+## Lean 证明了什么
+
+- [Wire.roundtrip](CCTP/Wire.lean) 证明对 148 字节消息头、228 字节销毁信息和 8 字节订单号解码后重新组装，能恢复每个输入字节。中继只允许改动 nonce、实际确认等级、费用和过期区块。
+- [模型](CCTP/Model.lean)检查路由、调用者、确认等级、过期高度、费用上限、接收事件中的消息体、代币变动、nonce 消耗和后续重试。通过两次排列检查，允许各表按不同次序到达。
+- [CCTP.sound](CCTP.lean) 为每次销毁推出唯一到账记录及准确分录。净额加手续费逐笔等于原始扣款，总额也守恒。拒绝证书用 `CCTP.complete` 证明 `¬ CCTP.Valid sample`。
+- [Valid.mispaired](CCTP.lean) 对**任意**至少有两行的有效账本证明，交换头两行的结算明细而保留各自订单号，总额和转账多重集都不变，归属却必然出错。[联合测试](scripts/pair.lean.in)把这个定理应用到实际 SQL 输出。
+
+## 重新采集
+
+```sh
+./scripts/check.sh                   # 离线测试、leanchecker 和公理审计
+npm ci --ignore-scripts --no-audit --no-fund
+npm run fetch                        # 固定版本的合约及两个子模块
+./scripts/check.sh --evm             # 完整复验并与新采集结果逐字节对照
+node scripts/capture.mjs "$(mktemp -d)/capture" --raw
+```
+
+采集需要 Node 22.14 以上版本（实测 24.15.0）、Git 和[锁定的开发依赖](package-lock.json)。用 Solidity 0.7.6 编译 Circle 的 [MessageTransmitterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/MessageTransmitterV2.sol)、[TokenMessengerV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMessengerV2.sol)、[TokenMinterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMinterV2.sol) 和代理合约。[两个本地 EthereumJS 实例](scripts/evm.mjs)运行这些合约。[采集器](scripts/capture.mjs)还实测了过期高度恰好等于当前高度、费用超过上限、确认等级为 499 三种合约拒绝情形。
+
+**适用范围**。本地集成实验使用[六位小数测试代币](scripts/LocalAsset.sol)和一次性本地签发者，不涉及公共链交易和真实资金。错误由示例 SQL 注入，未据此推断 Circle 合约有缺陷。Lean 核验给定批次的会计一致性，前提包括路由配置正确、记录完整、外部证明可信、ABI 提取和状态读数可靠。链共识、交易真实性、Solidity 实现本身以及批次之外的余额仍需外部核验。
