@@ -8,10 +8,17 @@ import CCTP
 #print axioms CCTP.Audit.checked_iff
 #print axioms CCTP.Audit.retry_preserves_state
 
+#print axioms CCTP.RPC.sound
+#print axioms CCTP.RPC.complete
+#print axioms CCTP.RPC.Valid.provenance
+#print axioms CCTP.RPC.Valid.plainLink
+#print axioms CCTP.RPC.Evidence.observed
+
 open Lean in
 run_cmd do
   let header := (← getEnv).header
-  for name in [`CCTP, `CCTP.Model, `CCTP.Settlement, `CCTP.Wire, `CCTP.Audit] do
+  for name in [`CCTP, `CCTP.Model, `CCTP.Settlement, `CCTP.Wire, `CCTP.Audit,
+               `CCTP.RPC, `CCTP.RPC.ABI, `CCTP.RPC.Model] do
     let some idx := header.moduleNames.idxOf? name | throwError "missing module {name}"
     for info in header.moduleData[idx]!.constants do
       if info.isAxiom then throwError "axiom declaration {info.name}"

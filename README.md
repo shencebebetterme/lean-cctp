@@ -2,7 +2,7 @@
 
 Reconcile a closed batch of CCTP V2 token burns, destination mints and journal postings in Lean 4.
 
-[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
+[中文](README.zh-CN.md) · [Import a batch](docs/trace.md) · [Proof](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [Native EVM receipts](docs/rpc.md)
 
 > **Both orders received 1,000,000 units. Both were booked against the wrong receipt.**
 
@@ -80,3 +80,26 @@ node scripts/capture.mjs "$(mktemp -d)/capture" --raw
 The optional capture uses Node 22.14+ (tested with 24.15.0), Git and [locked development dependencies](package-lock.json). It compiles Circle's [MessageTransmitterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/MessageTransmitterV2.sol), [TokenMessengerV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMessengerV2.sol), [TokenMinterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMinterV2.sol) and proxy with Solidity 0.7.6. [Two local EthereumJS instances](scripts/evm.mjs) run the actual contracts. [The capture](scripts/capture.mjs) also tests rejection at the exact expiry block, above the fee cap and at finality 499.
 
 **Scope.** This is a local integration test with [six-decimal test tokens](scripts/LocalAsset.sol) and a disposable local attester. No public transactions or real funds are involved. The fault is in the example SQL, with no claim of a Circle contract defect. Lean trusts the route registration, window completeness, external attestation, ABI extraction and state observations. It establishes accounting consistency for the supplied window. Consensus, transaction authenticity, the Solidity implementation itself and balances outside that window remain external.
+
+## Audit a native JSON-RPC export
+
+The [RPC adapter](docs/rpc.md) accepts standard EVM headers, selected direct transactions, receipts and historical token reads. It checks every raw topic and ABI payload, including the exact **beneficiary Transfer** location. The journal must supply its own six-part location for that transfer. The old accounting proof alone cannot distinguish two exchanged locations.
+
+```sh
+lake build
+out=$(mktemp -d)
+d=examples/rpc-plain
+python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.json" "$d/journal.json" --write "$out/audit"
+python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.json" "$d/journal.json" --verify "$out/audit"
+```
+
+| Local Ganache capture | Direct source call | Token events | Result |
+|---|---|---|---|
+| [Order in the hook](examples/rpc/) | `depositForBurnWithHook` | Six-decimal test ERC-20 | Accepted |
+| [External order mapping](examples/rpc-plain/) | `depositForBurn` | Circle FiatTokenV2_2 and proxy, test balances | Accepted |
+| [Exchanged transfer keys](examples/rpc-swapped.json) | Same hook transactions | Both payments and total unchanged | Proved invalid |
+| [Replacement branch](examples/rpc/rollback.json) | Same source transactions | Both destination mints disappeared | Pending |
+
+[Valid.provenance](CCTP/RPC.lean) gives witnesses for each source burn and destination receipt. [The paired proof](scripts/rpc_pair.lean.in) shows why the full keyed journal is necessary. Only the combined verdict authorizes reconciliation within this model. The verifier has no wallet or network client. The local exercise uses public test attestations. Receipt authenticity, completeness of the selected window, order mappings, authoritative chain selection and consensus remain outside the proof.
+
+[LeanFactory project catalogue](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-cctp)

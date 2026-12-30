@@ -7,10 +7,11 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --evm ]]; then
   exit 2
 fi
 lake --wfail build
-lake env leanchecker --verbose CCTP CCTP.Settlement CCTP.Model CCTP.Wire CCTP.Audit
+lake env leanchecker --verbose CCTP CCTP.Settlement CCTP.Model CCTP.Wire CCTP.Audit CCTP.RPC CCTP.RPC.Model CCTP.RPC.ABI
 lake env lean --trust=0 -DwarningAsError=true scripts/assumptions.lean
 python3 -S scripts/test_offline.py
 python3 -S scripts/test_audit.py
+python3 -S scripts/test_rpc.py
 if (( $# )); then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
@@ -48,4 +49,17 @@ if (report["windows"] != [True, True] or not report["verified"] or report["accep
 print("The two local windows pass separately. Their merged nonce history fails as expected.")
 PY
   echo "Live CCTP capture, ABI log import and all four archived windows match."
+  for name in rpc rpc-plain; do
+    args=()
+    if [[ $name == rpc-plain ]]; then args=(--plain); fi
+    node scripts/capture_rpc.mjs "$tmp/$name" "${args[@]}"
+    diff -ru "examples/$name" "$tmp/$name"
+    docs=("$tmp/$name"/{deployment,source,destination,journal}.json)
+    python3 -S scripts/rpc.py "${docs[@]}" --write "$tmp/$name-proof" > "$tmp/record"
+    python3 -S scripts/rpc.py "${docs[@]}" --verify "$tmp/$name-proof" > "$tmp/verify"
+    cmp "$tmp/record" "$tmp/verify"
+  done
+  python3 -S scripts/rpc_fault.py "$tmp/rpc/journal.json" > "$tmp/fault.json"
+  cmp examples/rpc-swapped.json "$tmp/fault.json"
+  echo "Both Ganache branches, RPC receipts, public fixtures and the faulty credit ledger match."
 fi

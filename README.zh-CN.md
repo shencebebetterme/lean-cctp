@@ -2,7 +2,7 @@
 
 用 Lean 4 逐笔核对 CCTP V2 源端销毁、目标端铸造和业务账本。
 
-[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory)
+[English](README.md) · [导入自己的记录](docs/trace.zh-CN.md) · [证明](CCTP/Settlement.lean) · [LeanFactory](https://github.com/shencebebetterme/LeanFactory) · [原生 EVM 回执](docs/rpc.zh-CN.md)
 
 > **两笔订单各到账 1,000,000 个最小单位，但两条分录都引用了错误的回执。**
 
@@ -80,3 +80,26 @@ node scripts/capture.mjs "$(mktemp -d)/capture" --raw
 采集需要 Node 22.14 以上版本（实测 24.15.0）、Git 和[锁定的开发依赖](package-lock.json)。用 Solidity 0.7.6 编译 Circle 的 [MessageTransmitterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/MessageTransmitterV2.sol)、[TokenMessengerV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMessengerV2.sol)、[TokenMinterV2](https://github.com/circlefin/evm-cctp-contracts/blob/4061786a5726bc05f99fcdb53b0985599f0dbaf7/src/v2/TokenMinterV2.sol) 和代理合约。[两个本地 EthereumJS 实例](scripts/evm.mjs)运行这些合约。[采集器](scripts/capture.mjs)还实测了过期高度恰好等于当前高度、费用超过上限、确认等级为 499 三种合约拒绝情形。
 
 **适用范围**。本地集成实验使用[六位小数测试代币](scripts/LocalAsset.sol)和一次性本地签发者，不涉及公共链交易和真实资金。错误由示例 SQL 注入，未据此推断 Circle 合约有缺陷。Lean 核验给定批次的会计一致性，前提包括路由配置正确、记录完整、外部证明可信、ABI 提取和状态读数可靠。链共识、交易真实性、Solidity 实现本身以及批次之外的余额仍需外部核验。
+
+## 验证原生 JSON-RPC 导出
+
+[RPC 适配器](docs/rpc.zh-CN.md) 接收标准区块头、选定的直接合约交易、回执和历史代币读数。它逐项检查事件主题、ABI 字节和**收款人的 Transfer 日志**。账本需要独立提供这条日志的六个定位字段。仅验证旧版金额与订单关系，无法区分两笔交易的位置被互换的情况。
+
+```sh
+lake build
+out=$(mktemp -d)
+d=examples/rpc-plain
+python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.json" "$d/journal.json" --write "$out/audit"
+python3 -S scripts/rpc.py "$d/deployment.json" "$d/source.json" "$d/destination.json" "$d/journal.json" --verify "$out/audit"
+```
+
+| 本地 Ganache 采集 | 源链直接调用 | 代币事件 | 结果 |
+|---|---|---|---|
+| [订单号在 hook 中](examples/rpc/) | `depositForBurnWithHook` | 6 位小数测试 ERC-20 | 通过 |
+| [外部订单映射](examples/rpc-plain/) | `depositForBurn` | Circle FiatTokenV2_2 及其代理，使用测试余额 | 通过 |
+| [交换两条收款日志的定位信息](examples/rpc-swapped.json) | 同一批带 hook 的交易 | 两笔实付与总额不变 | 已证明无效 |
+| [替代分支](examples/rpc/rollback.json) | 相同的源链交易 | 目标链两笔铸币均消失 | 待定 |
+
+[Valid.provenance](CCTP/RPC.lean) 为每笔销毁和对应回执提供两条链上的事件见证。[成对证明](scripts/rpc_pair.lean.in) 说明账本为什么必须保留精确的日志定位。请以联合验证结果作为本模型的最终判断。验证器不连接钱包或网络，本地复现仅使用公开测试证明。回执真实性、选定窗口的完整性、独立订单映射、可信链分支选择和共识仍需另行保证。
+
+[LeanFactory 项目目录](https://github.com/shencebebetterme/LeanFactory/blob/main/PROJECTS.md#lean-cctp)

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "route": {
+    "source": 0,
+    "destination": 6,
+    "destinationChainId": 31337,
+    "sender": "0xdb56f2e9369e0d7bd191099125a3f6c370f8ed15",
+    "receiver": "0xe0f8cee346a702cca192a6ec807ff89b4c6bc70e",
+    "burnToken": "0x2249f43fb8c546fd644555be4dc5a39068de3de4",
+    "mintToken": "0x2249f43fb8c546fd644555be4dc5a39068de3de4",
+    "feeRecipient": "0x95ced938f7991cd0dfcb48f0a06a40fa1af46ebc"
+  },
+  "sourceChainId": 31336,
+  "sourceTransmitter": "0x5b1869d9a4c187f2eaa108f3062412ecf0526b24",
+  "destinationTransmitter": "0x32cf1f3a98aeaf57b88b3740875d19912a522c1a",
+  "sourceMinter": "0xcfeb869f69431e42cdb54a4f4f105c19c080a601",
+  "sourceDepth": 2,
+  "destinationDepth": 2,
+  "destinationMinter": "0xd17e1233a03affb9092d5109179b43d6a8828607",
+  "links": [
+    {
+      "order": 4101,
+      "transactionHash": "0xdb8f45ff0632d7086c2c25c24016a920abd0f3bd733a689dd103fc5d1d46ae84",
+      "nonce": "0x0000000080000000000000000000000000000000000000000000000000000011"
+    },
+    {
+      "order": 4102,
+      "transactionHash": "0xeb346126ac6f5fa34fbb3e0f2ad29a4b741ed849a80a9be9012ea1ed719b0cb9",
+      "nonce": "0x8000000000000000000000000000000000000000000000000000000000000011"
+    }
+  ]
+}

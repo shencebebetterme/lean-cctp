@@ -1,0 +1,19 @@
+-- Checked together with the proofs regenerated from the original RPC bundle
+-- and the faulty book. In both windows the old bridge check is true.
+open CCTP.RPC
+
+theorem unchangedEvidence :
+    Swapped.RPCReplay.sample =
+      {Good.RPCReplay.sample with journal := Swapped.RPCReplay.sample.journal} := by
+  decide +kernel
+
+theorem sameOldTrace : Good.Replay.sample = Swapped.Replay.sample := by decide +kernel
+
+theorem exactKeysNeeded :
+    ¬ ∃ audit : CCTP.Trace → Bool, ∀ w : Window, audit w.trace = check w := by
+  rintro ⟨audit, h⟩
+  have ok := h Good.RPCReplay.sample
+  have no := h Swapped.RPCReplay.sample
+  rw [Good.RPCReplay.projection, sameOldTrace, Good.RPCReplay.checked] at ok
+  rw [Swapped.RPCReplay.projection, Swapped.RPCReplay.rejected] at no
+  exact Bool.false_ne_true (no.symm.trans ok)

@@ -10,3 +10,12 @@ if [[ ! -e "$dir" ]]; then
 fi
 test "$(git -C "$dir" rev-parse HEAD)" = "$rev"
 git -C "$dir" submodule update --init --depth 1 lib/memview-sol lib/openzeppelin-contracts
+
+# The second RPC exercise deploys the official FiatTokenV2_2 implementation.
+dir=.work/fiat
+rev=405efc100c016ed1a437063b6274b4e24ea7b8b1
+if [[ ! -e "$dir" ]]; then
+  git clone --depth 1 --branch v2.2.0 \
+    https://github.com/circlefin/stablecoin-evm.git "$dir"
+fi
+test "$(git -C "$dir" rev-parse HEAD)" = "$rev"
